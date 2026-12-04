@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Print layout preview</title>
+<style>
+:root{
+  --wall:#dfe3e6; --panel:#f6f7f8; --ink:#1c2530; --muted:#5d6b78; --line:#c4cbd1; --accent:#2a49d6; --accent-ink:#fff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--ink);font:15px/1.45 "Avenir Next","Helvetica Neue","Segoe UI",system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.app{display:grid;grid-template-columns:380px 1fr;min-height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:24px 22px 40px;overflow-y:auto}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
+.lead{margin:0 0 22px;color:var(--muted)}
+section{margin-bottom:24px}
+h2{font-size:15px;margin:0 0 10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;padding:9px 6px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.row{display:flex;align-items:center;gap:10px;margin-top:10px}
+.row label{width:96px;color:var(--muted);flex:none}
+.row input[type=range]{flex:1;accent-color:var(--accent)}
+.row output{width:40px;text-align:right;font-variant-numeric:tabular-nums}
+.swatches{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--accent)}
+input[type=color]{width:36px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}
+.cat{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.art{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:4px;overflow:hidden;cursor:pointer;background:#ccc}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.art[aria-pressed=true]::after{content:"\2713";position:absolute;inset:0;display:grid;place-items:center;background:rgba(42,73,214,.72);color:#fff;font-size:26px}
+.head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.link{border:0;background:none;color:var(--accent);cursor:pointer;padding:0;text-decoration:underline}
+.sel{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.sel li{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 6px;cursor:grab}
+.sel li.over{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.sel img{width:34px;height:34px;object-fit:cover;border-radius:3px}
+.sel .n{width:20px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+.sel .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{border:1px solid var(--line);background:#fff;border-radius:6px;width:28px;height:28px;cursor:pointer;line-height:1}
+.empty{color:var(--muted);margin:0}
+main{padding:24px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.btn{border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);padding:10px 16px;border-radius:8px;cursor:pointer}
+.btn.alt{background:#fff;color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.stage{position:relative;display:flex;justify-content:center}
+canvas{display:block;max-width:100%;max-height:72vh;width:auto;height:auto;box-shadow:0 2px 4px rgba(0,0,0,.18),0 18px 40px rgba(0,0,0,.18);touch-action:none;cursor:grab;background:#fff}
+canvas.drag{cursor:grabbing}
+.hint{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;color:var(--muted);pointer-events:none}
+.meta{color:var(--muted);margin:0;text-align:center}
+.status{min-height:1.4em;margin:0;color:var(--ink)}
+@media (max-width:860px){.app{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <h1>Print layout preview</h1>
+  <p class="lead">Choose a print size, pick artworks, arrange them, and send me the preview.</p>
+
+  <section>
+    <h2>Print size</h2>
+    <div class="seg" id="sizes" role="group" aria-label="Print size"></div>
+    <div class="seg" id="orient" role="group" aria-label="Orientation" style="margin-top:8px">
+      <button type="button" data-o="p" aria-pressed="true">Portrait</button>
+      <button type="button" data-o="l" aria-pressed="false">Landscape</button>
+    </div>
+    <p class="meta" id="dims" style="text-align:left;margin-top:8px"></p>
+  </section>
+
+  <section>
+    <h2>Artworks</h2>
+    <div class="cat" id="cat"></div>
+  </section>
+
+  <section>
+    <div class="head"><h2 style="margin:0">Your selection <span id="count"></span></h2><button type="button" class="link" id="clear">Clear</button></div>
+    <ol class="sel" id="sel"></ol>
+    <p class="empty" id="selEmpty">Nothing selected yet. Tap an artwork above.</p>
+  </section>
+
+  <section>
+    <h2>Look</h2>
+    <div class="swatches" id="sw"></div>
+    <div class="row"><label for="scale">Image size</label><input type="range" id="scale" min="40" max="100" value="100"><output id="scaleO"></output></div>
+    <div class="row"><label for="gap">Spacing</label><input type="range" id="gap" min="0" max="10" step="0.5" value="3"><output id="gapO"></output></div>
+    <div class="row"><label for="margin">Margin</label><input type="range" id="margin" min="0" max="15" step="0.5" value="6"><output id="marginO"></output></div>
+  </section>
+</aside>
+
+<main>
+  <div class="stage">
+    <canvas id="cv" aria-label="Print preview"></canvas>
+    <div class="hint" id="hint">Select artworks to see them on your print.</div>
+  </div>
+  <p class="meta">Drag an artwork on the preview to swap places with another.</p>
+  <div class="bar">
+    <button type="button" class="btn" id="em" disabled>Email me this layout</button>
+    <button type="button" class="btn alt" id="dl" disabled>Download preview image</button>
+    <button type="button" class="btn alt" id="cp" disabled>Copy artwork list</button>
+  </div>
+  <p class="status" id="status" role="status"></p>
+</main>
+</div>
+
+<script>
+/* ====== EDIT THIS: your artwork catalogue ======
+   Replace the placeholders with your real images, e.g.
+   { title: "Blue Harbour", src: "images/blue-harbour.jpg" }
+   Keep the image files on the same domain as this page so the PNG export works.
+   Use smaller web-sized copies (about 800 px) for speed, not your full-resolution files. */
+const ARTWORKS = Array.from({length: 12}, (_, i) => ({
+  title: "Artwork " + String(i + 1).padStart(2, "0"),
+  src: placeholder(i)
+}));
+/* ================================================ */
+
+/* ====== EDIT THIS: the address layouts are emailed to ====== */
+const OWNER_EMAIL = "you@example.com";
+/* =========================================================== */
+
+const SIZES = {A2: [420, 594], A3: [297, 420], A4: [210, 297], A5: [148, 210]};
+const PX = 3; // preview pixels per mm
+const SWATCHES = ["#ffffff", "#e9e4da", "#c9d1d6", "#1c2530", "#000000"];
+const S = {size: "A4", land: false, bg: "#ffffff", sel: [], scale: 100, gap: 3, margin: 6};
+
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+const imgs = ARTWORKS.map(a => { const im = new Image(); im.onload = () => draw(); im.src = a.src; return im; });
+
+function placeholder(i) {
+  const h = (i * 47 + 20) % 360, h2 = (h + 150) % 360;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="hsl(${h},45%,62%)"/>` +
+    `<circle cx="${30 + (i * 17) % 40}" cy="${35 + (i * 11) % 30}" r="${18 + (i % 4) * 5}" fill="hsl(${h2},55%,45%)"/>` +
+    `<rect x="${10 + (i * 13) % 50}" y="${55 + (i * 7) % 25}" width="${25 + (i % 3) * 10}" height="14" fill="hsl(${h},30%,92%)"/></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+function dims() { const [w, h] = SIZES[S.size]; return S.land ? [h, w] : [w, h]; }
+
+function layout(n, W, H) {
+  const m = W * S.margin / 100, g = W * S.gap / 100;
+  let best = null;
+  for (let c = 1; c <= n; c++) {
+    const r = Math.ceil(n / c);
+    const s = Math.min((W - 2 * m - (c - 1) * g) / c, (H - 2 * m - (r - 1) * g) / r);
+    if (!best || s > best.s + 0.01) best = {c, r, s};
+  }
+  const s = Math.max(1, best.s) * S.scale / 100, pos = [];
+  let y = (H - (best.r * s + (best.r - 1) * g)) / 2;
+  for (let row = 0; row < best.r; row++) {
+    const cnt = Math.min(best.c, n - row * best.c);
+    let x = (W - (cnt * s + (cnt - 1) * g)) / 2;
+    for (let k = 0; k < cnt; k++) { pos.push({x, y, s}); x += s + g; }
+    y += s + g;
+  }
+  return pos;
+}
+
+let drag = null; // {from, to}
+function render(forExport) {
+  const [W, H] = dims();
+  cv.width = Math.round(W * PX); cv.height = Math.round(H * PX);
+  ctx.fillStyle = S.bg; ctx.fillRect(0, 0, cv.width, cv.height);
+  const pos = S.sel.length ? layout(S.sel.length, W, H) : [];
+  pos.forEach((p, i) => {
+    const im = imgs[S.sel[i]];
+    if (im.complete && im.naturalWidth) ctx.drawImage(im, p.x * PX, p.y * PX, p.s * PX, p.s * PX);
+  });
+  if (!forExport && drag) {
+    ctx.lineWidth = 4 * PX / 3; ctx.strokeStyle = "#2a49d6";
+    [drag.from, drag.to].forEach(i => { const p = pos[i]; if (p) ctx.strokeRect(p.x * PX, p.y * PX, p.s * PX, p.s * PX); });
+  }
+  return pos;
+}
+function draw() {
+  render(false);
+  $("hint").hidden = S.sel.length > 0;
+  $("dl").disabled = $("cp").disabled = $("em").disabled = !S.sel.length;
+}
+
+/* ---- canvas drag to swap ---- */
+function hit(e) {
+  const r = cv.getBoundingClientRect(), [W, H] = dims();
+  const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  return layout(S.sel.length, W, H).findIndex(p => x >= p.x && x <= p.x + p.s && y >= p.y && y <= p.y + p.s);
+}
+cv.addEventListener("pointerdown", e => {
+  if (!S.sel.length) return;
+  const i = hit(e); if (i < 0) return;
+  cv.setPointerCapture(e.pointerId); drag = {from: i, to: i}; cv.classList.add("drag"); draw();
+});
+cv.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const i = hit(e); drag.to = i < 0 ? drag.from : i; draw();
+});
+function endDrag() {
+  if (!drag) return;
+  const {from, to} = drag; drag = null; cv.classList.remove("drag");
+  if (from !== to) { [S.sel[from], S.sel[to]] = [S.sel[to], S.sel[from]]; update(); } else draw();
+}
+cv.addEventListener("pointerup", endDrag);
+cv.addEventListener("pointercancel", () => { drag = null; cv.classList.remove("drag"); draw(); });
+
+/* ---- UI ---- */
+function buildStatic() {
+  Object.keys(SIZES).forEach(k => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = k; b.dataset.k = k;
+    b.onclick = () => { S.size = k; update(); };
+    $("sizes").appendChild(b);
+  });
+  $("orient").querySelectorAll("button").forEach(b => b.onclick = () => { S.land = b.dataset.o === "l"; update(); });
+  SWATCHES.forEach(c => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "sw"; b.style.background = c; b.dataset.c = c; b.setAttribute("aria-label", "Background " + c);
+    b.onclick = () => { S.bg = c; update(); };
+    $("sw").appendChild(b);
+  });
+  const pick = document.createElement("input");
+  pick.type = "color"; pick.id = "pick"; pick.setAttribute("aria-label", "Custom background colour");
+  pick.oninput = () => { S.bg = pick.value; update(); };
+  $("sw").appendChild(pick);
+  ARTWORKS.forEach((a, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "art"; b.title = a.title; b.dataset.i = i;
+    const im = document.createElement("img"); im.src = a.src; im.alt = a.title; b.appendChild(im);
+    b.onclick = () => {
+      const at = S.sel.indexOf(i);
+      if (at >= 0) S.sel.splice(at, 1); else S.sel.push(i);
+      update();
+    };
+    $("cat").appendChild(b);
+  });
+  [["scale", "scale", "%"], ["gap", "gap", "%"], ["margin", "margin", "%"]].forEach(([id, key, u]) => {
+    $(id).oninput = () => { S[key] = parseFloat($(id).value); update(); };
+  });
+  $("clear").onclick = () => { S.sel = []; update(); };
+}
+
+function buildList() {
+  const ol = $("sel"); ol.innerHTML = "";
+  let dragIdx = null;
+  S.sel.forEach((idx, pos) => {
+    const li = document.createElement("li"); li.draggable = true;
+    li.ondragstart = e => { dragIdx = pos; e.dataTransfer.effectAllowed = "move"; };
+    li.ondragover = e => { e.preventDefault(); li.classList.add("over"); };
+    li.ondragleave = () => li.classList.remove("over");
+    li.ondrop = e => {
+      e.preventDefault();
+      if (dragIdx !== null && dragIdx !== pos) { const [m] = S.sel.splice(dragIdx, 1); S.sel.splice(pos, 0, m); update(); }
+    };
+    const n = document.createElement("span"); n.className = "n"; n.textContent = pos + 1;
+    const im = document.createElement("img"); im.src = ARTWORKS[idx].src; im.alt = "";
+    const t = document.createElement("span"); t.className = "t"; t.textContent = ARTWORKS[idx].title;
+    li.append(n, im, t);
+    [["\u2191", "Move earlier", -1], ["\u2193", "Move later", 1], ["\u00d7", "Remove", 0]].forEach(([sym, label, d]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "mini"; b.textContent = sym; b.setAttribute("aria-label", label + ": " + ARTWORKS[idx].title);
+      b.onclick = () => {
+        if (d === 0) S.sel.splice(pos, 1);
+        else { const j = pos + d; if (j < 0 || j >= S.sel.length) return; [S.sel[pos], S.sel[j]] = [S.sel[j], S.sel[pos]]; }
+        update();
+      };
+      li.appendChild(b);
+    });
+    ol.appendChild(li);
+  });
+}
+
+function update() {
+  const [W, H] = dims();
+  $("sizes").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === S.size));
+  $("orient").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.o === "l") === S.land));
+  $("dims").textContent = S.size + " \u2013 " + W + " \u00d7 " + H + " mm";
+  $("sw").querySelectorAll(".sw").forEach(b => b.setAttribute("aria-pressed", b.dataset.c === S.bg));
+  $("pick").value = /^#[0-9a-f]{6}$/i.test(S.bg) ? S.bg : "#ffffff";
+  document.querySelectorAll(".art").forEach(b => b.setAttribute("aria-pressed", S.sel.includes(+b.dataset.i)));
+  $("scaleO").textContent = S.scale + "%"; $("gapO").textContent = S.gap + "%"; $("marginO").textContent = S.margin + "%";
+  $("count").textContent = S.sel.length ? "(" + S.sel.length + ")" : "";
+  $("selEmpty").hidden = S.sel.length > 0;
+  $("clear").hidden = !S.sel.length;
+  buildList(); draw();
+}
+
+/* ---- output ---- */
+function say(t) { $("status").textContent = t; clearTimeout(say.t); say.t = setTimeout(() => $("status").textContent = "", 5000); }
+function summary() {
+  return "Print size: " + S.size + (S.land ? " landscape" : " portrait") + "\nBackground: " + S.bg + "\nArtworks (" + S.sel.length + ", in order, left to right, top to bottom):\n" +
+    S.sel.map((i, k) => (k + 1) + ". " + ARTWORKS[i].title).join("\n");
+}
+function savePng(done) {
+  render(true);
+  cv.toBlob(blob => {
+    draw();
+    if (!blob) { say("Could not create the image. Please try again."); return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "print-preview-" + S.size + ".png";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    if (done) done();
+  }, "image/png");
+}
+$("dl").onclick = () => savePng(() => say("Preview image saved to your device."));
+$("em").onclick = () => {
+  savePng(() => {
+    const body = "Hello,\n\nHere is my print layout.\n\n" + summary() + "\n\n(Please attach the downloaded image: print-preview-" + S.size + ".png)\n";
+    setTimeout(() => {
+      location.href = "mailto:" + OWNER_EMAIL + "?subject=" + encodeURIComponent("Print layout " + S.size) + "&body=" + encodeURIComponent(body);
+    }, 400);
+    say("Your preview image was saved. In the email that opens, attach it before sending.");
+  });
+};
+$("cp").onclick = async () => {
+  try { await navigator.clipboard.writeText(summary()); say("Artwork list copied."); }
+  catch (e) {
+    const ta = document.createElement("textarea"); ta.value = summary(); document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); say("Artwork list copied."); } catch (_) { say("Copy failed. Please select and copy the list manually."); }
+    ta.remove();
+  }
+};
+
+buildStatic(); update();
+</script>
+</body>
+</html>

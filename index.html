@@ -6,7 +6,12 @@
 <title>Print layout preview</title>
 <style>
 :root{
-  --wall:#dfe3e6; --panel:#f6f7f8; --ink:#1c2530; --muted:#5d6b78; --line:#c4cbd1; --accent:#2a49d6; --accent-ink:#fff;
+  --wall:#dfe3e6; --panel:#f6f7f8; --card:#fff; --ink:#1c2530; --muted:#5d6b78; --line:#c4cbd1; --accent:#2a49d6; --accent-ink:#fff;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --wall:#12171d; --panel:#1b222a; --card:#242d37; --ink:#e6eaee; --muted:#9aa7b3; --line:#38434f; --accent:#8aa0ff; --accent-ink:#0e1420;
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--wall);color:var(--ink);font:15px/1.45 "Avenir Next","Helvetica Neue","Segoe UI",system-ui,sans-serif}
@@ -14,11 +19,13 @@ button,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .app{display:grid;grid-template-columns:380px 1fr;min-height:100vh}
 aside{background:var(--panel);border-right:1px solid var(--line);padding:24px 22px 40px;overflow-y:auto}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.theme{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;cursor:pointer;white-space:nowrap}
 h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
 .lead{margin:0 0 22px;color:var(--muted)}
 section{margin-bottom:24px}
 h2{font-size:15px;margin:0 0 10px}
-.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
 .seg button{flex:1;border:0;background:none;padding:9px 6px;cursor:pointer;border-right:1px solid var(--line)}
 .seg button:last-child{border-right:0}
 .seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
@@ -27,27 +34,27 @@ h2{font-size:15px;margin:0 0 10px}
 .row input[type=range]{flex:1;accent-color:var(--accent)}
 .row output{width:40px;text-align:right;font-variant-numeric:tabular-nums}
 .swatches{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.sw{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid var(--card);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
 .sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--accent)}
-input[type=color]{width:36px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}
-.cat{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+input[type=color]{width:36px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--card);cursor:pointer}
+.cat{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-height:440px;overflow-y:auto;padding:2px}
 .art{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:4px;overflow:hidden;cursor:pointer;background:#ccc}
 .art img{width:100%;height:100%;object-fit:cover;display:block}
 .art[aria-pressed=true]::after{content:"\2713";position:absolute;inset:0;display:grid;place-items:center;background:rgba(42,73,214,.72);color:#fff;font-size:26px}
 .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
 .link{border:0;background:none;color:var(--accent);cursor:pointer;padding:0;text-decoration:underline}
 .sel{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.sel li{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 6px;cursor:grab}
+.sel li{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 6px;cursor:grab}
 .sel li.over{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .sel img{width:34px;height:34px;object-fit:cover;border-radius:3px}
 .sel .n{width:20px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
 .sel .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mini{border:1px solid var(--line);background:#fff;border-radius:6px;width:28px;height:28px;cursor:pointer;line-height:1}
+.mini{border:1px solid var(--line);background:var(--card);border-radius:6px;width:28px;height:28px;cursor:pointer;line-height:1}
 .empty{color:var(--muted);margin:0}
 main{padding:24px;display:flex;flex-direction:column;align-items:center;gap:18px}
 .bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
 .btn{border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);padding:10px 16px;border-radius:8px;cursor:pointer}
-.btn.alt{background:#fff;color:var(--accent)}
+.btn.alt{background:var(--card);color:var(--accent)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .stage{position:relative;display:flex;justify-content:center}
 canvas{display:block;max-width:100%;max-height:72vh;width:auto;height:auto;box-shadow:0 2px 4px rgba(0,0,0,.18),0 18px 40px rgba(0,0,0,.18);touch-action:none;cursor:grab;background:#fff}
@@ -61,7 +68,7 @@ canvas.drag{cursor:grabbing}
 <body>
 <div class="app">
 <aside>
-  <h1>Print layout preview</h1>
+  <div class="top"><h1>Print layout preview</h1><button type="button" class="theme" id="theme">Dark mode</button></div>
   <p class="lead">Choose a print size, pick artworks, arrange them, and send me the preview.</p>
 
   <section>
@@ -111,18 +118,118 @@ canvas.drag{cursor:grabbing}
 
 <script>
 /* ====== EDIT THIS: your artwork catalogue ======
-   Replace the placeholders with your real images, e.g.
-   { title: "Blue Harbour", src: "images/blue-harbour.jpg" }
-   Keep the image files on the same domain as this page so the PNG export works.
-   Use smaller web-sized copies (about 800 px) for speed, not your full-resolution files. */
-const ARTWORKS = Array.from({length: 12}, (_, i) => ({
-  title: "Artwork " + String(i + 1).padStart(2, "0"),
-  src: placeholder(i)
+   List the file names of the images in the "images" folder, spelled exactly
+   as the files are (including capital letters). Titles are made from the names,
+   e.g. "8Brenn.jpg" becomes "Brenn". The list is sorted by the file numbers automatically. */
+const FILES = [
+  "23Fifi.jpg",
+  "24Mira.jpg",
+  "25Mogli.jpg",
+  "26Vanje.jpg",
+  "27Bern.jpg",
+  "28Tine.jpg",
+  "29Girald.jpg",
+  "30Darpo.jpg",
+  "31Randi.jpg",
+  "32Mantrok.jpg",
+  "33Benedikt.jpg",
+  "34Normit.jpg",
+  "35Karli.jpg",
+  "36Totri.jpg",
+  "37Melvin.jpg",
+  "38Glaar.jpg",
+  "39Brastli.jpg",
+  "40Poli.jpg",
+  "41Param.jpg",
+  "42Joto.jpg",
+  "43Mika.jpg",
+  "44Kalka.jpg",
+  "45Edgar.jpg",
+  "46Zlot.jpg",
+  "47Goran.jpg",
+  "48Spak.jpg",
+  "49Stefan.jpg",
+  "50Kali.jpg",
+  "51Drigi.jpg",
+  "52Krag.jpg",
+  "53Gragi.jpg",
+  "54Malimir.jpg",
+  "55Aliana.jpg",
+  "56Antoneli.jpg",
+  "57Bergilija.jpg",
+  "58Gilmor.jpg",
+  "59Pepi.jpg",
+  "60Egveny.jpg",
+  "61Zaar.jpg",
+  "62Vivian.jpg",
+  "63Nolek.jpg",
+  "64Vodomi.jpg",
+  "65Vilma.jpg",
+  "66Vakik.jpg",
+  "67Notim.jpg",
+  "68Mesi.jpg",
+  "69Blag.jpg",
+  "70Nini.jpg",
+  "71Martin.jpg",
+  "72Mavricio.jpg",
+  "73Zagi.jpg",
+  "74Zefira.jpg",
+  "75Fabio.jpg",
+  "76Pio.jpg",
+  "77Gari.jpg",
+  "78Merkel.jpg",
+  "79Pikol.jpg",
+  "80Dubil.jpg",
+  "81Mari.jpg",
+  "82Bagrol.jpg",
+  "83Kelm.jpg",
+  "84Manilo.jpg",
+  "85Fili.jpg",
+  "86Marik.jpg",
+  "87Ravi.jpg",
+  "88Mitra.jpg",
+  "89Gibli.jpg",
+  "90Zorg.jpg",
+  "91Feril.jpg",
+  "92Marika.jpg",
+  "93Brestan.jpg",
+  "94Kop.jpg",
+  "95Mirko.jpg",
+  "96Guril.jpg",
+  "97Garioli.jpg",
+  "99Magda.jpg",
+  "100Slark.jpg",
+  "101Lilo.jpg",
+  "102Sainor.jpg",
+  "103Carli.jpg",
+  "104Waargh.jpg",
+  "105Vroli.jpg",
+  "106Derilon.jpg",
+  "107Erilion.jpg",
+  "8Brenn.jpg",
+  "9Boog.jpg",
+  "10Loran.jpg",
+  "11Melinda.jpg",
+  "12Robert.jpg",
+  "13Barb.jpg",
+  "14Zrk.jpg",
+  "15Hedvik.jpg",
+  "16Angela.jpg",
+  "17Germilio.jpg",
+  "18Herbivald.jpg",
+  "19Pinko.jpg",
+  "20Sopo.jpg",
+  "21Ponk.jpg",
+  "22Kram.jpg"
+];
+const ARTWORKS = FILES.slice().sort((a, b) => a.localeCompare(b, undefined, {numeric: true})).map(f => ({
+  title: f.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/^\d+\s*(?=\D)/, ""),
+  src: "images/" + f
 }));
 /* ================================================ */
 
 /* ====== EDIT THIS: the address layouts are emailed to ====== */
-const OWNER_EMAIL = "you@example.com";
+const OWNER_EMAIL = "jost.zuzek@gmail.com";
 /* =========================================================== */
 
 const SIZES = {A2: [420, 594], A3: [297, 420], A4: [210, 297], A5: [148, 210]};
@@ -132,7 +239,7 @@ const S = {size: "A4", land: false, bg: "#ffffff", sel: [], scale: 100, gap: 3, 
 
 const $ = id => document.getElementById(id);
 const cv = $("cv"), ctx = cv.getContext("2d");
-const imgs = ARTWORKS.map(a => { const im = new Image(); im.onload = () => draw(); im.src = a.src; return im; });
+const imgs = ARTWORKS.map(() => { const im = new Image(); im.onload = () => draw(); return im; });
 
 function placeholder(i) {
   const h = (i * 47 + 20) % 360, h2 = (h + 150) % 360;
@@ -171,6 +278,7 @@ function render(forExport) {
   const pos = S.sel.length ? layout(S.sel.length, W, H) : [];
   pos.forEach((p, i) => {
     const im = imgs[S.sel[i]];
+    if (!im.getAttribute("src")) im.src = ARTWORKS[S.sel[i]].src;
     if (im.complete && im.naturalWidth) ctx.drawImage(im, p.x * PX, p.y * PX, p.s * PX, p.s * PX);
   });
   if (!forExport && drag) {
@@ -230,7 +338,7 @@ function buildStatic() {
   ARTWORKS.forEach((a, i) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "art"; b.title = a.title; b.dataset.i = i;
-    const im = document.createElement("img"); im.src = a.src; im.alt = a.title; b.appendChild(im);
+    const im = document.createElement("img"); im.loading = "lazy"; im.src = a.src; im.alt = a.title; b.appendChild(im);
     b.onclick = () => {
       const at = S.sel.indexOf(i);
       if (at >= 0) S.sel.splice(at, 1); else S.sel.push(i);
@@ -325,6 +433,17 @@ $("cp").onclick = async () => {
     ta.remove();
   }
 };
+
+function setTheme(t, save) {
+  document.documentElement.dataset.theme = t;
+  $("theme").textContent = t === "dark" ? "Light mode" : "Dark mode";
+  if (save) { try { localStorage.setItem("theme", t); } catch (e) {} }
+}
+$("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true);
+let startTheme = null;
+try { startTheme = localStorage.getItem("theme"); } catch (e) {}
+if (startTheme !== "dark" && startTheme !== "light") startTheme = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+setTheme(startTheme, false);
 
 buildStatic(); update();
 </script>

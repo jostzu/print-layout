@@ -60,6 +60,7 @@ main{padding:24px;display:flex;flex-direction:column;align-items:center;gap:18px
 canvas{display:block;max-width:100%;max-height:72vh;width:auto;height:auto;box-shadow:0 2px 4px rgba(0,0,0,.18),0 18px 40px rgba(0,0,0,.18);touch-action:none;cursor:grab;background:#fff}
 canvas.drag{cursor:grabbing}
 .hint{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;color:var(--muted);pointer-events:none}
+.hint[hidden]{display:none}
 .meta{color:var(--muted);margin:0;text-align:center}
 .status{min-height:1.4em;margin:0;color:var(--ink)}
 @media (max-width:860px){.app{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}}
@@ -106,7 +107,7 @@ canvas.drag{cursor:grabbing}
     <canvas id="cv" aria-label="Print preview"></canvas>
     <div class="hint" id="hint">Select artworks to see them on your print.</div>
   </div>
-  <p class="meta">Drag an artwork on the preview to swap places with another.</p>
+  <p class="meta">Drag an artwork on the preview to move it. The others slide over to make room.</p>
   <div class="bar">
     <button type="button" class="btn" id="em" disabled>Email me this layout</button>
     <button type="button" class="btn alt" id="dl" disabled>Download preview image</button>
@@ -252,6 +253,7 @@ function placeholder(i) {
 function dims() { const [w, h] = SIZES[S.size]; return S.land ? [h, w] : [w, h]; }
 
 function layout(n, W, H) {
+  if (n < 1) return [];
   const m = W * S.margin / 100, g = W * S.gap / 100;
   let best = null;
   for (let c = 1; c <= n; c++) {
@@ -270,51 +272,111 @@ function layout(n, W, H) {
   return pos;
 }
 
-let drag = null; // {from, to}
-function render(forExport) {
-  const [W, H] = dims();
-  cv.width = Math.round(W * PX); cv.height = Math.round(H * PX);
-  ctx.fillStyle = S.bg; ctx.fillRect(0, 0, cv.width, cv.height);
-  const pos = S.sel.length ? layout(S.sel.length, W, H) : [];
-  pos.forEach((p, i) => {
-    const im = imgs[S.sel[i]];
-    if (!im.getAttribute("src")) im.src = ARTWORKS[S.sel[i]].src;
-    if (im.complete && im.naturalWidth) ctx.drawImage(im, p.x * PX, p.y * PX, p.s * PX, p.s * PX);
-  });
-  if (!forExport && drag) {
-    ctx.lineWidth = 4 * PX / 3; ctx.strokeStyle = "#2a49d6";
-    [drag.from, drag.to].forEach(i => { const p = pos[i]; if (p) ctx.strokeRect(p.x * PX, p.y * PX, p.s * PX, p.s * PX); });
-  }
-  return pos;
+let drag = null; // {from, to, x, y, ox, oy}
+let cur = {}, raf = 0, sizeKey = "";
+const EASE = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0.28;
+
+function order() {
+  if (!drag) return S.sel;
+  const o = S.sel.slice(); const [m] = o.splice(drag.from, 1); o.splice(drag.to, 0, m);
+  return o;
 }
-function draw() {
-  render(false);
-  $("hint").hidden = S.sel.length > 0;
-  $("dl").disabled = $("cp").disabled = $("em").disabled = !S.sel.length;
+function targets() { const [W, H] = dims(); const o = order(); return {o, pos: layout(o.length, W, H)}; }
+
+function drawArt(id, x, y, s) {
+  const im = imgs[id];
+  if (!im.getAttribute("src")) im.src = ARTWORKS[id].src;
+  if (im.complete && im.naturalWidth) ctx.drawImage(im, x * PX, y * PX, s * PX, s * PX);
 }
 
-/* ---- canvas drag to swap ---- */
-function hit(e) {
+function paint(forExport) {
+  const [W, H] = dims(), cw = Math.round(W * PX), ch = Math.round(H * PX);
+  if (cv.width !== cw) cv.width = cw;
+  if (cv.height !== ch) cv.height = ch;
+  ctx.fillStyle = S.bg; ctx.fillRect(0, 0, cw, ch);
+  const {o, pos} = targets();
+  const held = drag && !forExport ? S.sel[drag.from] : -1;
+  const lw = Math.max(4, cw / 160);
+  o.forEach((id, i) => {
+    const t = pos[i];
+    if (id === held) { // drop-spot marker
+      ctx.save();
+      ctx.fillStyle = "rgba(42,73,214,.14)"; ctx.fillRect(t.x * PX, t.y * PX, t.s * PX, t.s * PX);
+      ctx.setLineDash([lw * 3, lw * 2]); ctx.lineWidth = lw; ctx.strokeStyle = "#2a49d6";
+      ctx.strokeRect(t.x * PX, t.y * PX, t.s * PX, t.s * PX);
+      ctx.restore();
+      return;
+    }
+    const c = forExport ? t : (cur[id] || t);
+    drawArt(id, c.x, c.y, c.s);
+  });
+  if (held !== -1) { // the image being held, lifted and following the pointer
+    const gs = pos[0].s * 1.08, gx = drag.x - drag.ox - gs / 2, gy = drag.y - drag.oy - gs / 2;
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,.4)"; ctx.shadowBlur = cw / 40; ctx.shadowOffsetY = cw / 120; ctx.globalAlpha = .94;
+    drawArt(held, gx, gy, gs);
+    ctx.restore();
+    ctx.save(); ctx.lineWidth = lw; ctx.strokeStyle = "#2a49d6";
+    ctx.strokeRect(gx * PX, gy * PX, gs * PX, gs * PX);
+    ctx.restore();
+  }
+}
+
+function tick() {
+  raf = 0;
+  const {o, pos} = targets();
+  let moving = false;
+  o.forEach((id, i) => {
+    const t = pos[i], c = cur[id];
+    if (!c) { cur[id] = EASE === 1 ? {...t} : {x: t.x + t.s * .2, y: t.y + t.s * .2, s: t.s * .6}; moving = true; return; }
+    const dx = t.x - c.x, dy = t.y - c.y, ds = t.s - c.s;
+    if (Math.abs(dx) > .05 || Math.abs(dy) > .05 || Math.abs(ds) > .05) {
+      c.x += dx * EASE; c.y += dy * EASE; c.s += ds * EASE; moving = true;
+    } else { c.x = t.x; c.y = t.y; c.s = t.s; }
+  });
+  paint(false);
+  if (moving || drag) raf = requestAnimationFrame(tick);
+}
+function kick() { if (!raf) raf = requestAnimationFrame(tick); }
+function draw() {
+  $("hint").hidden = S.sel.length > 0;
+  $("dl").disabled = $("cp").disabled = $("em").disabled = !S.sel.length;
+  kick();
+}
+
+/* ---- canvas drag: the held image follows the pointer, the others slide over ---- */
+function pt(e) {
   const r = cv.getBoundingClientRect(), [W, H] = dims();
-  const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
-  return layout(S.sel.length, W, H).findIndex(p => x >= p.x && x <= p.x + p.s && y >= p.y && y <= p.y + p.s);
+  return {x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H};
 }
 cv.addEventListener("pointerdown", e => {
   if (!S.sel.length) return;
-  const i = hit(e); if (i < 0) return;
-  cv.setPointerCapture(e.pointerId); drag = {from: i, to: i}; cv.classList.add("drag"); draw();
+  const [W, H] = dims(), pos = layout(S.sel.length, W, H), p = pt(e);
+  const i = pos.findIndex(q => p.x >= q.x && p.x <= q.x + q.s && p.y >= q.y && p.y <= q.y + q.s);
+  if (i < 0) return;
+  cv.setPointerCapture(e.pointerId);
+  drag = {from: i, to: i, x: p.x, y: p.y, ox: p.x - (pos[i].x + pos[i].s / 2), oy: p.y - (pos[i].y + pos[i].s / 2)};
+  cv.classList.add("drag"); kick();
 });
 cv.addEventListener("pointermove", e => {
   if (!drag) return;
-  const i = hit(e); drag.to = i < 0 ? drag.from : i; draw();
+  const [W, H] = dims(), pos = layout(S.sel.length, W, H), p = pt(e);
+  drag.x = p.x; drag.y = p.y;
+  let best = drag.to, bd = Infinity;
+  pos.forEach((q, i) => { const d = (p.x - q.x - q.s / 2) ** 2 + (p.y - q.y - q.s / 2) ** 2; if (d < bd) { bd = d; best = i; } });
+  drag.to = best; kick();
 });
-function endDrag() {
+function endDrag(commit) {
   if (!drag) return;
-  const {from, to} = drag; drag = null; cv.classList.remove("drag");
-  if (from !== to) { [S.sel[from], S.sel[to]] = [S.sel[to], S.sel[from]]; update(); } else draw();
+  const d = drag; drag = null; cv.classList.remove("drag");
+  if (!commit) { kick(); return; }
+  const [W, H] = dims(), s = layout(S.sel.length, W, H)[0].s * 1.08;
+  cur[S.sel[d.from]] = {x: d.x - d.ox - s / 2, y: d.y - d.oy - s / 2, s}; // lands from where it was dropped
+  if (d.from !== d.to) { const [m] = S.sel.splice(d.from, 1); S.sel.splice(d.to, 0, m); }
+  update();
 }
-cv.addEventListener("pointerup", endDrag);
-cv.addEventListener("pointercancel", () => { drag = null; cv.classList.remove("drag"); draw(); });
+cv.addEventListener("pointerup", () => endDrag(true));
+cv.addEventListener("pointercancel", () => endDrag(false));
 
 /* ---- UI ---- */
 function buildStatic() {
@@ -394,6 +456,9 @@ function update() {
   $("count").textContent = S.sel.length ? "(" + S.sel.length + ")" : "";
   $("selEmpty").hidden = S.sel.length > 0;
   $("clear").hidden = !S.sel.length;
+  const key = S.size + S.land;
+  if (key !== sizeKey) { sizeKey = key; cur = {}; const {o, pos} = targets(); o.forEach((id, i) => cur[id] = {...pos[i]}); }
+  Object.keys(cur).forEach(k => { if (!S.sel.includes(+k)) delete cur[k]; });
   buildList(); draw();
 }
 
@@ -404,7 +469,7 @@ function summary() {
     S.sel.map((i, k) => (k + 1) + ". " + ARTWORKS[i].title).join("\n");
 }
 function savePng(done) {
-  render(true);
+  paint(true);
   cv.toBlob(blob => {
     draw();
     if (!blob) { say("Could not create the image. Please try again."); return; }

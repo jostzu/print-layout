@@ -87,17 +87,17 @@ canvas.drag{cursor:grabbing}
   </section>
 
   <section>
-    <div class="head"><h2 style="margin:0">Your selection <span id="count"></span></h2><button type="button" class="link" id="clear">Clear</button></div>
-    <ol class="sel" id="sel"></ol>
-    <p class="empty" id="selEmpty">Nothing selected yet. Tap an artwork above.</p>
-  </section>
-
-  <section>
     <h2>Look</h2>
     <div class="swatches" id="sw"></div>
     <div class="row"><label for="scale">Image size</label><input type="range" id="scale" min="40" max="100" value="100"><output id="scaleO"></output></div>
     <div class="row"><label for="gap">Spacing</label><input type="range" id="gap" min="0" max="10" step="0.5" value="3"><output id="gapO"></output></div>
     <div class="row"><label for="margin">Margin</label><input type="range" id="margin" min="0" max="15" step="0.5" value="6"><output id="marginO"></output></div>
+  </section>
+
+  <section>
+    <div class="head"><h2 style="margin:0">Your selection <span id="count"></span></h2><button type="button" class="link" id="clear">Clear</button></div>
+    <ol class="sel" id="sel"></ol>
+    <p class="empty" id="selEmpty">Nothing selected yet. Tap an artwork above.</p>
   </section>
 </aside>
 
@@ -118,7 +118,7 @@ canvas.drag{cursor:grabbing}
 
 <script>
 /* ====== EDIT THIS: your artwork catalogue ======
-   List the file names of the images in the "images" folder, spelled exactly
+   List the file names of the images in the "images800px" folder, spelled exactly
    as the files are (including capital letters). Titles are made from the names,
    e.g. "8Brenn.jpg" becomes "Brenn". The list is sorted by the file numbers automatically. */
 const FILES = [

@@ -224,7 +224,7 @@ const FILES = [
 ];
 const ARTWORKS = FILES.slice().sort((a, b) => a.localeCompare(b, undefined, {numeric: true})).map(f => ({
   title: f.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/^\d+\s*(?=\D)/, ""),
-  src: "images/" + f
+  src: "images800px/" + f
 }));
 /* ================================================ */
 
